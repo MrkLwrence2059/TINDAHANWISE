@@ -5,9 +5,6 @@ __pycache__/
 instance/
 backups/
 .env
-.env.*
-.vercel/
-public/static/
 *.db
 *.db-wal
 *.db-shm

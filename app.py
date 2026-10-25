@@ -30,7 +30,6 @@ import store
 from security import configure_security, safe_local_redirect
 
 app = Flask(__name__)
-app.config["DEMO_MODE"] = os.environ.get("VERCEL") == "1"
 configure_security(app)
 app.teardown_appcontext(close_db_connections)
 

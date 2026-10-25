@@ -1,6 +1,5 @@
 import os
 import sqlite3
-import tempfile
 from datetime import datetime, timedelta
 from decimal import Decimal
 from zoneinfo import ZoneInfo
@@ -13,11 +12,7 @@ sqlite3.register_converter('QUANTITY_TEXT', lambda value: Decimal(value.decode('
 _initialized_databases = set()
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-if os.environ.get('VERCEL') == '1':
-    # Vercel demo storage is disposable and must never use a bundled store database.
-    DB_PATH = os.path.join(tempfile.gettempdir(), 'tindahanwise-demo', 'tindahanwise.db')
-else:
-    DB_PATH = os.environ.get('TINDAHANWISE_DB_PATH', os.path.join(BASE_DIR, 'instance', 'tindahanwise.db'))
+DB_PATH = os.environ.get('TINDAHANWISE_DB_PATH', os.path.join(BASE_DIR, 'instance', 'tindahanwise.db'))
 
 try:
     MANILA_TZ = ZoneInfo("Asia/Manila")

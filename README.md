@@ -24,26 +24,6 @@ TindahanWise is a lightweight Flask + SQLite sari-sari store management app buil
    http://127.0.0.1:5000
    ```
 
-## Publish a disposable demo on Vercel
-
-**Demo only, not real store hosting.** There is no login: visitors can see and change demo records. Data can disappear on cold starts/redeployments and differ between server instances. Do not enter real store or customer data. For real use, add authentication and migrate to a persistent hosted database (or use a host with a persistent disk).
-
-1. Commit and push the source, including the Vercel configuration, to your GitHub repository. Never upload `instance/`, `backups/`, database files, or secrets. `.gitignore` and `.vercelignore` exclude local data and private configuration.
-2. Open [Vercel New Project](https://vercel.com/new), import `MrkLwrence2059/TINDAHANWISE`, and select the repository root. Use the **Flask** framework preset. The checked-in `vercel.json` sets the build command; leave output-directory and install-command overrides unset.
-3. In the project's **Environment Variables**, add `TINDAHANWISE_SECRET_KEY` for Production and Preview. Generate a random value locally and copy it to the clipboard without putting it in source code:
-   ```powershell
-   .\.venv\Scripts\python.exe -c "import secrets; print(secrets.token_urlsafe(48))" | Set-Clipboard
-   ```
-   Paste it into Vercel, then clear the clipboard with `Set-Clipboard -Value ''`. Keep the same secret across deployments to preserve session validity. Never paste it into chat or commit it.
-4. Click **Deploy**. On Vercel, the automatically supplied `VERCEL=1` enables demo mode, requires the environment secret, and enables secure cookies. A fresh empty SQLite database is initialized under the runtime's temporary directory. Any `TINDAHANWISE_DB_PATH` override is ignored on Vercel so a bundled store database cannot be used accidentally. Local database behavior is unchanged.
-5. Open the deployment URL. Verify the demo warning, styles, both languages, adding a fictitious product, and checkout. If sharing with others, review Vercel's Deployment Protection settings first. Do not disable protection if you need to restrict access.
-
-`vercel_build.py` copies `static/` to generated `public/static/` so Vercel serves CSS, JavaScript, and images at the existing URLs. The generated folder is not committed. No demo seed or local store database is uploaded. The app starts empty; use fictitious records to try it out.
-
-If deployment fails with “Production requires TINDAHANWISE_SECRET_KEY or SECRET_KEY,” configure the secret for that deployment's environment and redeploy. Check **Runtime Logs** for other errors. Local tests do not verify your Vercel account, deployed URL, CDN, or platform settings; complete step 5 after publishing.
-
-See [Vercel's Flask deployment documentation](https://vercel.com/docs/frameworks/backend/flask).
-
 ## Troubleshooting checkout
 
 If Benta shows “Sale failed.”, check the Flask terminal for the logged exception. Transaction numbers increment for each sale on the same Manila date. A regression test covers two consecutive checkouts, including saved sale items, stock movements, and stock deductions.
@@ -212,4 +192,4 @@ Compared with the source backup taken immediately before this upgrade; the earli
 - The app is intentionally simple and easy to understand.
 - No ORM is used; SQL is kept explicit and readable.
 - The database is initialized automatically when the app starts.
-- Real store use remains local-only; Vercel hosting is supported only as a disposable demo, not as a multi-user production system.
+- The app is designed for local-only use and is not intended as a multi-user production system.

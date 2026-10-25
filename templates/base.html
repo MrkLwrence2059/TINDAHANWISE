@@ -59,12 +59,6 @@
                 </div>
             </header>
 
-            {% if config.get('DEMO_MODE') %}
-                <div class="flash-container" role="status">
-                    <div class="flash flash-warning">{{ icon('warning') }}<span>{% if current_lang == 'tl' %}Demo lamang — maaaring mawala o mag-iba ang data sa bawat server. Maaaring makita at baguhin ng ibang bisita ang data. Huwag maglagay ng totoong impormasyon ng tindahan o customer.{% else %}Demo only — data can reset or differ between servers. Other visitors can see and change data. Do not enter real store or customer information.{% endif %}</span></div>
-                </div>
-            {% endif %}
-
             {% with messages = get_flashed_messages(with_categories=true) %}
                 {% if messages %}
                     <div class="flash-container" aria-live="polite">

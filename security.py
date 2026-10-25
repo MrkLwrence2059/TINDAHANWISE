@@ -165,10 +165,7 @@ def configure_security(app):
     directory private (including Windows ACLs) and outside version control.
     CSRF is enabled even in testing; only the explicit boolean False disables it.
     """
-    production = (
-        os.environ.get("TINDAHANWISE_ENV", "").strip().lower() == "production"
-        or os.environ.get("VERCEL") == "1"
-    )
+    production = os.environ.get("TINDAHANWISE_ENV", "").strip().lower() == "production"
     secret = os.environ.get("TINDAHANWISE_SECRET_KEY") or os.environ.get("SECRET_KEY")
     if secret is not None and not _strong_secret(secret):
         raise RuntimeError("Configure a strong randomly generated TINDAHANWISE_SECRET_KEY or SECRET_KEY (at least 32 characters and 8 distinct characters).")

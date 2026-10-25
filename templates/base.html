@@ -1,0 +1,88 @@
+{% from '_icons.html' import icon %}
+<!DOCTYPE html>
+<html lang="{{ current_lang }}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ t('page_title') }}</title>
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+    <div class="app-shell">
+        <aside class="sidebar" id="sidebar">
+            <div class="brand-block">
+                <div class="brand-icon"><img src="{{ url_for('static', filename='favicon.svg') }}" alt="" width="44" height="44" aria-hidden="true"></div>
+                <div>
+                    <div class="brand-name">{{ t('page_title') }}</div>
+                    <div class="brand-tagline">{{ t('tagline') }}</div>
+                </div>
+                <button type="button" class="mobile-menu-button" id="mobileMenuButton" aria-label="{{ t('menu') }}" aria-controls="sidebar">{{ icon('menu') }}</button>
+            </div>
+
+            <nav class="nav-menu" aria-label="{{ t('menu') }}">
+                {% for endpoint, label, symbol, endpoints in [
+                    ('dashboard', 'dashboard', 'dashboard', ('dashboard', 'delete_sale')),
+                    ('sales', 'benta', 'sales', ('sales',)),
+                    ('products', 'paninda', 'products', ('products', 'delete_product')),
+                    ('inventory', 'imbentaryo', 'inventory', ('inventory',)),
+                    ('pricing_simulator', 'pricing_simulator', 'pricing', ('pricing_simulator',)),
+                    ('analytics', 'analytics', 'analytics', ('analytics',))
+                ] %}
+                <a class="nav-item {% if request.endpoint in endpoints %}active{% endif %}" href="{{ url_for(endpoint) }}" {% if request.endpoint in endpoints %}aria-current="page"{% endif %}>
+                    {{ icon(symbol) }} <span>{{ t(label) }}</span>
+                </a>
+                {% endfor %}
+            </nav>
+
+            <div class="sidebar-footer">
+                <div class="language-panel">
+                    <label>{{ t('language') }}</label>
+                    <div class="lang-switcher" aria-label="{{ t('language') }}">
+                        {% include '_language_switcher.html' %}
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <main class="main-panel">
+            <header class="topbar">
+                <div class="topbar-title">{{ t('tagline') }}</div>
+                <div class="topbar-actions">
+                    <div class="lang-switcher desktop-lang" aria-label="{{ t('language') }}">
+                        {% include '_language_switcher.html' %}
+                    </div>
+                </div>
+            </header>
+
+            {% if config.get('DEMO_MODE') %}
+                <div class="flash-container" role="status">
+                    <div class="flash flash-warning">{{ icon('warning') }}<span>{% if current_lang == 'tl' %}Demo lamang — maaaring mawala o mag-iba ang data sa bawat server. Maaaring makita at baguhin ng ibang bisita ang data. Huwag maglagay ng totoong impormasyon ng tindahan o customer.{% else %}Demo only — data can reset or differ between servers. Other visitors can see and change data. Do not enter real store or customer information.{% endif %}</span></div>
+                </div>
+            {% endif %}
+
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    <div class="flash-container" aria-live="polite">
+                        {% for category, message in messages %}
+                            <div class="flash flash-{{ category }}">{{ icon('success' if category == 'success' else 'warning') }}<span>{{ message }}</span></div>
+                        {% endfor %}
+                    </div>
+                {% endif %}
+            {% endwith %}
+
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+
+    <script>
+        window.TindahanWiseTranslations = {{ all_translations | safe }};
+        window.TindahanWiseCsrfToken = {{ csrf_token() | tojson }};
+    </script>
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>

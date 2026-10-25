@@ -1,0 +1,6 @@
+{% for lang, flag, label in [('en', 'us.svg', 'English (United States)'), ('tl', 'ph.svg', 'Filipino (Pilipinas)')] %}
+<a href="{{ url_for('set_language', lang=lang) }}" class="lang-pill {% if current_lang == lang %}selected{% endif %}" aria-label="{{ label }}" title="{{ label }}" aria-current="{{ 'true' if current_lang == lang else 'false' }}">
+    <img class="language-flag" src="{{ url_for('static', filename='images/' ~ flag) }}" alt="" width="32" height="20">
+    <span>{{ t('english' if lang == 'en' else 'tagalog') }}</span>
+</a>
+{% endfor %}

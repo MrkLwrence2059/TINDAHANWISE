@@ -1,0 +1,163 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="page-header">
+    <div>
+        <p class="eyebrow">{{ t('dashboard') }}</p>
+        <h1>{{ t('dashboard') }}</h1>
+        <p class="page-intro">{{ t('tagline') }}</p>
+    </div>
+    <div class="page-actions">
+        <a class="button button-primary" href="{{ url_for('sales') }}">{{ t('record_sale') }}</a>
+        <a class="button button-secondary" href="{{ url_for('products') }}">{{ t('add_product') }}</a>
+    </div>
+</section>
+
+<div class="stats-grid">
+    <article class="stat-card">
+        <div class="stat-label">{{ t('today_sales') }}</div>
+        <div class="stat-value">{{ format_money(today_sales) }}</div>
+    </article>
+    <article class="stat-card">
+        <div class="stat-label">{{ t('estimated_gross_profit') }}</div>
+        <div class="stat-value">{{ format_money(today_profit) }}</div>
+    </article>
+    <article class="stat-card">
+        <div class="stat-label">{{ t('total_active_products') }}</div>
+        <div class="stat-value">{{ total_active_products }}</div>
+    </article>
+    <article class="stat-card warning-card">
+        <div class="stat-label">{{ t('low_stock_products') }}</div>
+        <div class="stat-value">{{ low_stock_products }}</div>
+    </article>
+</div>
+
+<div class="content-grid two-col dashboard-overview">
+    <section class="panel">
+        <div class="panel-header">
+            <h2>{{ t('sales_trend') }}</h2>
+        </div>
+        <div class="chart-wrap">
+            <canvas id="salesChart" height="180" role="img" aria-label="{{ t('sales_trend') }}: {% for label in chart_labels %}{{ label }}: {{ format_money(chart_values[loop.index0]) }}{% if not loop.last %}, {% endif %}{% endfor %}">{{ t('sales_trend') }}</canvas>
+        </div>
+    </section>
+
+    <section class="panel">
+        <div class="panel-header">
+            <h2>{{ t('products_needing_restock') }}</h2>
+        </div>
+        {% if restock_products %}
+        <div class="list-stack restock-list">
+            {% for product in restock_products %}
+            <div class="list-row">
+                <div>
+                    <strong>{{ product.name }}</strong>
+                    <div class="muted">{{ product.category or '-' }}</div>
+                </div>
+                <div class="restock-meta">
+                    <span class="status-pill {% if product.stock_quantity <= 0 %}status-bad{% else %}status-low{% endif %}">{{ t(get_stock_status(product.stock_quantity, product.minimum_stock)) }}</span>
+                    <small>{{ t('current_stock') }}: {{ product.stock_quantity }} / {{ product.minimum_stock }}</small>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <p class="empty-state">{{ t('no_products') }}</p>
+        {% endif %}
+    </section>
+</div>
+
+<div class="content-grid two-col dashboard-bottom">
+    <section class="panel">
+        <div class="panel-header">
+            <h2>{{ t('recent_sales') }}</h2>
+        </div>
+        {% if recent_sales %}
+        <div class="table-scroll">
+            <table class="sales-table">
+                <thead>
+                    <tr>
+                        <th>{{ t('transaction_number') }}</th>
+                        <th>{{ t('total') }}</th>
+                        <th>{{ t('created_at') }}</th>
+                        <th>{{ t('actions') }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for sale in recent_sales %}
+                    <tr>
+                        <td>{{ sale.transaction_number }}</td>
+                        <td>{{ format_money(sale.total_amount) }}</td>
+                        <td>{{ sale.created_at }}</td>
+                        <td><a class="button button-danger button-small" href="{{ url_for('delete_sale', sale_id=sale.id) }}">{{ t('delete') }}</a></td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="empty-state">{{ t('no_sales_yet') }}</p>
+        {% endif %}
+    </section>
+
+    <section class="panel">
+        <div class="panel-header">
+            <h2>{{ t('quick_actions') }}</h2>
+        </div>
+        <div class="quick-actions">
+            <a href="{{ url_for('sales') }}" class="button button-primary wide">{{ t('record_sale') }}</a>
+            <a href="{{ url_for('products') }}" class="button button-secondary wide">{{ t('add_product') }}</a>
+        </div>
+    </section>
+</div>
+
+<script>
+    const labels = {{ chart_labels | tojson }};
+    const values = {{ chart_values | tojson }}.map(cents => cents / 100);
+    const ctx = document.getElementById('salesChart');
+    if (ctx && typeof Chart !== 'undefined') {
+        const theme = getComputedStyle(document.documentElement);
+        const color = name => theme.getPropertyValue(name).trim();
+        Chart.defaults.font.family = color('--font');
+        Chart.defaults.color = color('--muted');
+        new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: {{ t('sales') | tojson }},
+                    data: values,
+                    backgroundColor: values.map((_, index) => color(index === values.length - 1 ? '--green' : '--chart-bar')),
+                    borderRadius: 8,
+                    maxBarThickness: 44
+                }]
+            },
+            plugins: [{
+                id: 'mangoValueLabels',
+                afterDatasetsDraw(chart) {
+                    const context = chart.ctx;
+                    context.save();
+                    context.fillStyle = color('--text');
+                    context.font = '800 13px ' + color('--font');
+                    context.textAlign = 'center';
+                    context.textBaseline = 'bottom';
+                    chart.getDatasetMeta(0).data.forEach((bar, index) => {
+                        context.fillText(Number(values[index]).toLocaleString(document.documentElement.lang, { maximumFractionDigits: 2 }), bar.x, bar.y - 8, Math.max(24, chart.chartArea.width / values.length - 4));
+                    });
+                    context.restore();
+                }
+            }],
+            options: {
+                animation: false,
+                responsive: true,
+                maintainAspectRatio: false,
+                layout: { padding: { top: 26 } },
+                plugins: { legend: { display: false } },
+                scales: {
+                    x: { grid: { display: false } },
+                    y: { beginAtZero: true, grace: '15%', grid: { color: color('--divider') } }
+                }
+            }
+        });
+    }
+</script>
+{% endblock %}

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">
+  <defs>
+    <polygon id="star" fill="#fcd116" points="0,-7 1.57,-2.16 6.66,-2.16 2.54,0.83 4.11,5.66 0,2.67 -4.11,5.66 -2.54,0.83 -6.66,-2.16 -1.57,-2.16"/>
+    <path id="ray" d="M-2-12l-1-7 3-3 3 3-1 7z"/>
+  </defs>
+  <path fill="#0038a8" d="M0 0h200v50H0z"/>
+  <path fill="#ce1126" d="M0 50h200v50H0z"/>
+  <path fill="#fff" d="M0 0l86.6 50L0 100z"/>
+  <use href="#star" x="12" y="17"/><use href="#star" x="12" y="83"/>
+  <use href="#star" x="68" y="50"/>
+  <g fill="#fcd116" transform="translate(30 50)">
+    <circle r="10"/>
+    <use href="#ray"/><use href="#ray" transform="rotate(45)"/>
+    <use href="#ray" transform="rotate(90)"/><use href="#ray" transform="rotate(135)"/>
+    <use href="#ray" transform="rotate(180)"/><use href="#ray" transform="rotate(225)"/>
+    <use href="#ray" transform="rotate(270)"/><use href="#ray" transform="rotate(315)"/>
+  </g>
+</svg>

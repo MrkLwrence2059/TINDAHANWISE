@@ -1,0 +1,153 @@
+{% extends 'base.html' %}
+{% from '_icons.html' import icon %}
+{% block content %}
+{% set values = values|default(request.form) %}
+{% set sale_unit = values.get('sale_unit', 'piece') %}
+{% set options = product_options|default([]) %}
+{% set weight_mode = values.get('weight_mode', 'units') %}
+{% set field_errors = field_errors|default({}) %}
+{% macro field_error(name) %}<small class="bulk-field-error" id="bulk-error-{{ name }}" data-bulk-error="{{ name }}" role="alert" {% if not field_errors.get(name) %}hidden{% endif %}>{{ field_errors.get(name, '') }}</small>{% endmacro %}
+{% set selected = namespace(product=none, apply_product=none) %}
+{% for product in options %}
+{% if product.id|string == values.get('existing_product_id', '') %}{% set selected.product = product %}{% endif %}
+{% if product.id|string == values.get('product_id', '') %}{% set selected.apply_product = product %}{% endif %}
+{% endfor %}
+<div class="pricing-workflow" id="bulk-pricing">
+    <header class="page-header"><h1>{{ t('pricing_simulator') }}</h1></header>
+    <p class="bulk-estimate-notice">{{ icon('pricing') }} {{ t('bulk_estimate_notice') }}</p>
+    <form method="post" action="{{ url_for('pricing_simulator') }}" id="pricing-form" class="stack-form" data-estimate-url="{{ url_for('pricing_simulator') }}/estimate" data-has-result="{{ 'true' if result else 'false' }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="simulate">
+        <input type="hidden" name="workflow" value="bulk">
+        <section class="panel bulk-step" aria-labelledby="bulk-step-one">
+            <h2 id="bulk-step-one"><span class="step-number">{{ t('bulk_step_one').split('. ', 1)[0] }}</span><span>{{ t('bulk_step_one').split('. ', 1)[1] }}</span></h2>
+            <div class="bulk-fields">
+                <label><span>{{ t('bulk_product_name') }}</span><input name="product_name" value="{{ values.get('product_name', '') }}" maxlength="200"></label>
+                <label><span>{{ t('bulk_existing_product') }}</span>
+                    <select name="existing_product_id" id="bulk-existing-product">
+                        <option value="">{{ t('bulk_no_selection') }}</option>
+                        {% for product in options %}<option value="{{ product.id }}" {% if product.id|string == values.get('existing_product_id', '') %}selected{% endif %}>{{ product.name }}</option>{% endfor %}
+                    </select>
+                </label>
+            </div>
+            <div id="bulk-product-details" class="bulk-product-details" {% if not selected.product %}hidden{% endif %}>
+                <span>{{ t('bulk_current_cost') }} <strong id="bulk-current-cost">{{ selected.product.cost if selected.product else '—' }}</strong></span>
+                <span>{{ t('bulk_current_price') }} <strong id="bulk-current-price">{{ selected.product.price if selected.product else '—' }}</strong></span>
+                <span>{{ t('bulk_stored_unit') }} <strong id="bulk-stored-unit">{{ selected.product.stored_unit if selected.product else '—' }}</strong></span>
+            </div>
+            <div class="bulk-fields">
+                <label><span>{{ t('bulk_purchase_type') }}</span>
+                    <select name="purchase_type">
+                        {% for kind in ['sack', 'box', 'pack', 'case', 'other'] %}<option value="{{ kind }}" {% if values.get('purchase_type', 'sack') == kind %}selected{% endif %}>{{ t('bulk_purchase_' ~ kind) }}</option>{% endfor %}
+                    </select><small>{{ t('bulk_purchase_help') }}</small>
+                </label>
+                <label><span>{{ t('bulk_total_cost') }}</span><input type="text" inputmode="decimal" name="total_purchase_cost" value="{{ values.get('total_purchase_cost', '') }}" aria-describedby="bulk-cost-help" required><small id="bulk-cost-help">{{ t('bulk_cost_help') }}</small>{{ field_error('total_purchase_cost') }}</label>
+                <label><span>{{ t('bulk_sale_unit') }}</span>
+                    <select name="sale_unit" id="bulk-sale-unit">
+                        {% for unit in ['kg', 'bottle', 'piece', 'pack', 'liter', 'sachet', 'other'] %}<option value="{{ unit }}" {% if sale_unit == unit %}selected{% endif %}>{{ t('bulk_unit_' ~ unit) }}</option>{% endfor %}
+                    </select>{{ field_error('sale_unit') }}
+                </label>
+                <label><span>{{ t('bulk_sellable_units') }}</span><input type="text" inputmode="decimal" name="sellable_units" value="{{ values.get('sellable_units', '') }}" aria-describedby="bulk-units-help"><small id="bulk-units-help">{{ t('bulk_units_help') }}</small>{{ field_error('sellable_units') }}</label>
+                <label><span>{{ t('bulk_additional_expenses') }}</span><input type="text" inputmode="decimal" name="additional_expenses" value="{{ values.get('additional_expenses', '0') }}"><small>{{ t('bulk_expenses_help') }}</small>{{ field_error('additional_expenses') }}</label>
+                <label><span>{{ t('bulk_weight_mode') }}</span><select name="weight_mode" id="bulk-weight-mode">{% for mode in ['units', 'estimated', 'actual'] %}<option value="{{ mode }}" {% if weight_mode == mode %}selected{% endif %}>{{ t('bulk_weight_' ~ mode) }}</option>{% endfor %}</select><small>{{ t('bulk_weight_help') }}</small>{{ field_error('weight_mode') }}</label>
+                <label><span>{{ t('bulk_estimated_weight') }}</span><select name="estimated_weight">{% for weight in ['25', '50', 'custom'] %}<option value="{{ weight }}" {% if values.get('estimated_weight', '25') == weight %}selected{% endif %}>{{ t('bulk_custom_option') if weight == 'custom' else weight ~ ' kg' }}</option>{% endfor %}</select>{{ field_error('estimated_weight') }}</label>
+                <label><span>{{ t('bulk_custom_weight') }}</span><input type="text" inputmode="decimal" name="custom_weight" value="{{ values.get('custom_weight', '') }}">{{ field_error('custom_weight') }}</label>
+                <label><span>{{ t('bulk_actual_weight') }}</span><input type="text" inputmode="decimal" name="actual_weight" value="{{ values.get('actual_weight', '') }}"><small>{{ t('bulk_actual_help') }}</small>{{ field_error('actual_weight') }}</label>
+                <label><span>{{ t('bulk_expected_loss') }}</span><input type="text" inputmode="decimal" name="expected_loss" value="{{ values.get('expected_loss', '0') }}"><small>{{ t('bulk_loss_help') }}</small>{{ field_error('expected_loss') }}</label>
+            </div>
+            <div class="bulk-weight-summary" id="bulk-weight-summary" data-source="{{ result.weight_mode if result else '' }}" {% if not result %}hidden{% endif %} aria-live="polite">
+                <strong id="bulk-weight-source">{{ t('bulk_source_' ~ result.weight_mode) if result else '' }}</strong>
+                <dl>{% for name, key in [('total_batch_cost', 'bulk_total_batch_cost'), ('original_quantity', 'bulk_original_quantity'), ('sellable_quantity', 'bulk_derived_quantity')] %}<div><dt>{{ t(key) }}</dt><dd data-bulk-summary="{{ name }}">{{ result[name] ~ (' ' ~ t('bulk_unit_' ~ result.sale_unit) if name != 'total_batch_cost' else '') if result else '—' }}</dd></div>{% endfor %}</dl>
+            </div>
+            <section id="bulk-scenarios" class="bulk-scenarios" {% if not result or not result.scenarios %}hidden{% endif %} aria-live="polite" aria-labelledby="bulk-scenarios-title">
+                <h3 id="bulk-scenarios-title">{{ t('bulk_scenario_title') }}</h3><p>{{ t('bulk_scenario_help') }}</p>
+                <div class="bulk-scenario-grid">{% for key in ['25', '50', 'custom'] %}
+                    {% set scenario = result.scenarios[loop.index0] if result and result.scenarios else none %}
+                    <article class="bulk-scenario-card" data-scenario="{{ key }}"><h4>{{ t('bulk_scenario_estimated') }} · {{ t('bulk_custom_option') if key == 'custom' else key ~ ' kg' }}</h4>
+                        <p data-scenario-error {% if not scenario or not scenario.error %}hidden{% endif %}>{{ scenario.error if scenario and scenario.error else '' }}</p>
+                        <dl>{% for name, label in [('weight', 'bulk_estimated_weight'), ('sellable_quantity', 'bulk_derived_quantity'), ('cost_per_unit', 'bulk_cost_per_unit'), ('exact_price', 'bulk_exact_price'), ('suggested_price', 'bulk_rounded_price')] %}<div><dt>{{ t(label) }}</dt><dd data-scenario-metric="{{ name }}">{{ scenario.get(name) or '—' if scenario else '—' }}</dd></div>{% endfor %}</dl>
+                    </article>{% endfor %}</div>
+            </section>
+            <div class="bulk-cost-highlight" aria-live="polite"><span>{{ t('bulk_cost_per_unit') }} <span data-bulk-unit>{{ t('bulk_unit_' ~ sale_unit) }}</span></span><strong id="pricing-cost-per-unit">{{ result.cost_per_unit if result else (live_cost|default(none) or '—') }}</strong></div>
+        </section>
+        <section class="panel bulk-step" aria-labelledby="bulk-step-two">
+            <h2 id="bulk-step-two"><span class="step-number">{{ t('bulk_step_two').split('. ', 1)[0] }}</span><span>{{ t('bulk_step_two').split('. ', 1)[1] }}</span></h2>
+            <label><span>{{ t('bulk_profit_mode') }}</span><select name="profit_mode" id="bulk-profit-mode"><option value="markup" {% if values.get('profit_mode', 'markup') == 'markup' %}selected{% endif %}>{{ t('bulk_markup_mode') }}</option><option value="margin" {% if values.get('profit_mode') == 'margin' %}selected{% endif %}>{{ t('bulk_margin_mode') }}</option><option value="fixed" {% if values.get('profit_mode') == 'fixed' %}selected{% endif %}>{{ t('bulk_fixed_mode') }}</option></select>{{ field_error('profit_mode') }}</label>
+            <label id="bulk-margin-fields"><span>{{ t('bulk_target_margin') }}</span><input type="text" inputmode="decimal" name="margin_percent" value="{{ values.get('margin_percent', '25') }}"><small>{{ t('bulk_target_margin_help') }}</small>{{ field_error('margin_percent') }}</label>
+            <div id="bulk-markup-fields">
+                <div class="bulk-quick-prices" id="bulk-quick-prices" hidden aria-label="{{ t('bulk_quick_markup') }}">{% for percent in ['10', '15', '20', '25'] %}<button class="button button-secondary" type="button" data-markup="{{ percent }}" aria-pressed="{{ 'true' if values.get('markup_percent', '15') == percent else 'false' }}">{{ percent }}%</button>{% endfor %}</div>
+                <label><span>{{ t('bulk_markup_percent') }}</span><input type="text" inputmode="decimal" name="markup_percent" value="{{ values.get('markup_percent', '15') }}"><small>{{ t('bulk_markup_help') }}</small>{{ field_error('markup_percent') }}</label>
+            </div>
+            <label id="bulk-fixed-fields"><span>{{ t('bulk_fixed_profit') }}</span><input type="text" inputmode="decimal" name="fixed_profit" value="{{ values.get('fixed_profit', '0') }}"><small>{{ t('bulk_fixed_help') }}</small>{{ field_error('fixed_profit') }}</label>
+            <label><span>{{ t('bulk_rounding') }}</span><select name="rounding_step">{% for step, label in [('0.25', '₱ 0.25'), ('0.50', '₱ 0.50'), ('1', '₱ 1.00')] %}<option value="{{ step }}" {% if values.get('rounding_step', '1') == step %}selected{% endif %}>{{ label }}</option>{% endfor %}</select><small>{{ t('bulk_rounding_help') }}</small>{{ field_error('rounding_step') }}</label>
+            <div class="bulk-price-path" aria-live="polite"><div><span>{{ t('bulk_exact_price') }}</span><strong id="bulk-exact-price">{{ result.exact_price if result else '—' }}</strong></div><span aria-hidden="true">→</span><div><span>{{ t('bulk_rounded_price') }}</span><strong id="bulk-suggested-price">{{ result.suggested_price if result else '—' }}</strong></div></div>
+            <p>{{ t('bulk_break_even_price') }} <strong id="bulk-break-even-price">{{ result.break_even_price if result else '—' }}</strong></p>
+        </section>
+        <section class="panel bulk-step" aria-labelledby="bulk-step-three">
+            <h2 id="bulk-step-three"><span class="step-number">{{ t('bulk_step_three').split('. ', 1)[0] }}</span><span>{{ t('bulk_step_three').split('. ', 1)[1] }}</span></h2>
+            <div class="bulk-fields">
+                <label><span>{{ t('bulk_my_price') }} (₱)</span><input type="text" inputmode="decimal" name="selling_price" id="bulk-selling-price" value="{{ result.my_price_value if result else values.get('selling_price', '') }}" data-manual="{{ 'true' if values.get('selling_price', '')|trim else 'false' }}"><small>{{ t('bulk_price_help') }}</small>{{ field_error('selling_price') }}</label>
+                <label><span>{{ t('bulk_expected_quantity') }}</span><input type="text" inputmode="decimal" name="expected_quantity" id="bulk-expected-quantity" value="{{ result.expected_quantity if result else values.get('expected_quantity', '') }}" data-manual="{{ 'true' if values.get('expected_quantity', '')|trim else 'false' }}"><small>{{ t('bulk_quantity_help') }}</small>{{ field_error('expected_quantity') }}</label>
+            </div>
+            <button type="button" id="bulk-reset-price" class="button button-secondary" hidden>{{ t('bulk_reset_price') }}</button>
+            <p id="bulk-calculation-status" role="status" aria-live="polite"></p>
+            <p id="bulk-calculation-error" class="warning-message" role="alert" {% if not pricing_error %}hidden{% endif %}>{{ pricing_error or '' }}</p>
+            <button class="button button-primary" type="submit" id="bulk-calculate">{{ t('bulk_calculate') }}</button>
+            <div id="pricing-results" aria-live="polite" aria-busy="false">
+                <p>{{ t('bulk_comparison_quantity') }} <strong id="bulk-result-quantity">{{ result.expected_quantity if result else '—' }}</strong> <span data-bulk-unit>{{ t('bulk_unit_' ~ sale_unit) }}</span></p>
+                <div class="bulk-comparison">
+                    {% for key, title in [('suggested', 'bulk_suggested'), ('manual', 'bulk_my_price')] %}
+                    {% set metrics = result[key] if result else none %}
+                    <section class="bulk-compare-card" id="bulk-{{ key }}-card" data-status="{{ metrics.status if metrics else '' }}" aria-labelledby="bulk-{{ key }}-title">
+                        <h3 id="bulk-{{ key }}-title">{{ t(title) }}</h3>
+                        <dl>{% for metric in ['price', 'profit_per_unit', 'margin', 'revenue', 'cogs', 'profit'] %}<div><dt>{{ t('bulk_metric_' ~ metric) }}</dt><dd data-bulk-metric="{{ key }}.{{ metric }}">{{ metrics[metric] if metrics else '—' }}</dd></div>{% endfor %}</dl>
+                        <p class="bulk-card-warning" id="bulk-{{ key }}-warning" {% if not metrics or metrics.status not in ['loss', 'break_even'] %}hidden{% endif %}><span class="warning-symbol" aria-hidden="true">⚠︎</span> <span data-bulk-warning>{{ (metrics.warning or t('bulk_break_even_message')) if metrics else '' }}</span></p>
+                    </section>
+                    {% endfor %}
+                </div>
+                <p class="bulk-helper">{{ t('bulk_margin_help') }}</p>
+            </div>
+        </section>
+    </form>
+    <section class="panel mt-24 bulk-step" id="pricing-apply" aria-labelledby="bulk-apply-title">
+        <h2 id="bulk-apply-title">{{ t('bulk_apply_title') }}</h2>
+        <p>{{ t('bulk_apply_help') }}</p>
+        {% if options %}
+        <form method="post" action="{{ url_for('pricing_simulator') }}" class="stack-form" id="bulk-apply-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="action" value="preview_price">
+            <input type="hidden" name="sale_unit" value="{{ sale_unit }}" id="bulk-apply-unit">
+            <label><span>{{ t('bulk_apply_product') }}</span><select name="product_id" id="bulk-apply-product" required><option value="">{{ t('bulk_no_selection') }}</option>{% for product in options %}<option value="{{ product.id }}" {% if product.id|string == values.get('product_id', '') %}selected{% endif %}>{{ product.name }} ({{ product.stored_unit }})</option>{% endfor %}</select></label>
+            <div id="bulk-apply-product-details" class="bulk-product-details" {% if not selected.apply_product %}hidden{% endif %}>
+                <span>{{ t('bulk_current_cost') }} <strong id="bulk-apply-current-cost">{{ selected.apply_product.cost if selected.apply_product else '—' }}</strong></span>
+                <span>{{ t('bulk_current_price') }} <strong id="bulk-apply-current-price">{{ selected.apply_product.price if selected.apply_product else '—' }}</strong></span>
+                <span>{{ t('bulk_stored_unit') }} <strong id="bulk-apply-stored-unit">{{ selected.apply_product.stored_unit if selected.apply_product else '—' }}</strong></span>
+            </div>
+            <p class="bulk-card-warning" id="bulk-unit-warning" role="status" {% if not selected.apply_product or selected.apply_product.unit == sale_unit %}hidden{% endif %}>{{ icon('warning') }} {{ t('bulk_unit_mismatch') }}</p>
+            <label><span>{{ t('bulk_new_price') }}</span><input type="text" inputmode="decimal" name="new_price" id="bulk-new-price" value="{{ result.my_price_value if result else values.get('new_price', '') }}" required></label>
+            <label class="checkbox-field"><input type="checkbox" name="update_cost" value="on" id="bulk-update-cost" {% if values.get('update_cost') == 'on' %}checked{% endif %}><span>{{ t('bulk_update_cost') }}</span></label>
+            <label><span>{{ t('bulk_new_cost') }}</span><input type="text" inputmode="decimal" name="new_cost_price" id="bulk-new-cost" value="{{ values.get('new_cost_price') if 'new_cost_price' in values else (result.cost_per_unit|replace('₱', '', 1)|replace(',', '')|trim if result else '') }}" data-manual="{{ 'true' if 'new_cost_price' in values else 'false' }}"><small>{{ t('bulk_cost_save_help') }}</small></label>
+            <button class="button button-secondary" type="submit" id="bulk-preview-price">{{ t('bulk_preview_price') }}</button>
+            <p id="bulk-apply-status" class="bulk-helper"></p>
+        </form>
+        {% else %}<p>{{ t('bulk_no_products') }}</p>{% endif %}
+    </section>
+    {% if confirmation %}
+    <section class="panel mt-24 bulk-confirmation" id="bulk-confirmation" aria-labelledby="bulk-confirm-title">
+        <h2 id="bulk-confirm-title">{{ t('bulk_confirm_title') }}</h2>
+        <p>{{ confirmation.message }}</p>
+        {% if selected.apply_product and selected.apply_product.unit != sale_unit %}<p class="bulk-card-warning">{{ icon('warning') }} {{ t('bulk_unit_mismatch') }}</p>{% endif %}
+        {% if confirmation.cost_message %}<p>{{ confirmation.cost_message }}</p>{% endif %}
+        <form method="post" action="{{ url_for('pricing_simulator') }}" class="stack-form" id="bulk-confirm-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="action" value="apply_price">
+            <input type="hidden" name="confirmation_token" value="{{ confirmation.token }}">
+            {% if confirmation.update_cost %}<label class="checkbox-field"><input type="checkbox" name="update_cost" value="on" checked id="bulk-confirm-update-cost"><span>{{ t('bulk_update_cost') }}</span></label>{% endif %}
+            <button class="button button-primary" type="submit" name="confirm_apply" value="on">{{ t('bulk_confirm_apply') }}</button>
+            <a class="button button-secondary" href="{{ url_for('pricing_simulator') }}">{{ t('bulk_cancel') }}</a>
+        </form>
+    </section>
+    {% endif %}
+</div>
+<script type="application/json" id="bulk-product-options">{{ options|tojson }}</script>
+{% endblock %}

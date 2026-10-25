@@ -1,0 +1,24 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="page-header">
+    <div>
+        <p class="eyebrow">{{ t('products') }}</p>
+        <h1>{{ t('delete_product') }}</h1>
+    </div>
+</section>
+<section class="panel">
+    <h2>{{ product.name }}</h2>
+    {% if has_sales %}
+    <p>{{ t('product_delete_has_sales') }}</p>
+    <a class="button button-secondary" href="{{ url_for('products', archived=0 if product.is_active else 1) }}">{{ t('cancel') }}</a>
+    {% else %}
+    <p>{{ t('delete_product_warning') }}</p>
+    <form method="post" action="{{ url_for('delete_product', product_id=product.id) }}" class="inline-actions">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="confirm_delete" value="yes">
+        <a class="button button-secondary" href="{{ url_for('products', archived=0 if product.is_active else 1) }}">{{ t('cancel') }}</a>
+        <button class="button button-danger button-danger-solid" type="submit">{{ t('confirm_delete_product') }}</button>
+    </form>
+    {% endif %}
+</section>
+{% endblock %}

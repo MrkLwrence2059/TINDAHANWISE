@@ -1,0 +1,122 @@
+{% extends 'base.html' %}
+{% from '_icons.html' import icon %}
+{% block content %}
+<section class="page-header">
+    <div>
+        <p class="eyebrow">{{ t('benta') }}</p>
+        <h1>{{ t('benta') }}</h1>
+    </div>
+</section>
+
+<div class="content-grid two-col sales-layout">
+    <section class="panel">
+        <div class="panel-header">
+            <h2>{{ t('products') }}</h2>
+        </div>
+        <form method="get" class="stack-form compact-form sales-search">
+            <label>
+                <span>{{ t('search') }}</span>
+                <input type="text" name="search" value="{{ search }}">
+            </label>
+            <button class="button button-secondary" type="submit">{{ t('search') }}</button>
+        </form>
+
+        <div class="product-picker-list">
+            {% for product in products %}
+            <form method="post" class="product-picker-item">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="action" value="add_to_cart">
+                <input type="hidden" name="product_id" value="{{ product.id }}">
+                <div>
+                    <div class="product-name">{{ product.name }}</div>
+                    <div class="product-price">{{ format_money(product.selling_price) }} <small>/ {{ product.unit }}</small></div>
+                    <div class="product-stock">{{ t('current_stock') }}: {{ product.stock_quantity }}</div>
+                    <span class="status-pill {% if product.stock_quantity <= 0 %}status-bad{% elif product.stock_quantity <= product.minimum_stock %}status-low{% else %}status-good{% endif %}">{{ t(get_stock_status(product.stock_quantity, product.minimum_stock)) }}</span>
+                </div>
+                <div class="picker-inline">
+                    <input type="number" name="quantity" min="{{ quantity_step(product.unit) }}" step="{{ quantity_step(product.unit) }}" max="{{ product.stock_quantity }}" value="{{ product.stock_quantity if product.stock_quantity < 1 else 1 }}" aria-label="{{ t('quantity') }}: {{ product.name }}">
+                    <button type="submit" class="button button-primary">{{ t('add_product') }}</button>
+                </div>
+            </form>
+            {% else %}
+            <p class="empty-state">{{ t('no_products') }}</p>
+            {% endfor %}
+        </div>
+    </section>
+
+    <section class="panel cart-panel">
+        <div class="panel-header">
+            <h2>{{ t('cart') }}</h2>
+        </div>
+        {% if cart_items %}
+        <div class="cart-list">
+            {% for item in cart_items %}
+            <div class="cart-item">
+                <div>
+                    <strong>{{ item.product.name }}</strong>
+                    <div class="muted">{{ format_money(item.product.selling_price) }} / {{ item.product.unit }}</div>
+                </div>
+                <div class="cart-meta">
+                    <form method="post" class="inline-form cart-form">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <input type="hidden" name="action" value="update_cart">
+                        <input type="hidden" name="product_id" value="{{ item.product.id }}">
+                        <button type="button" class="button button-secondary quantity-button" aria-label="{{ t('quantity') }} −: {{ item.product.name }}" onclick="this.form.elements.quantity.stepDown(); this.form.requestSubmit();">{{ icon('minus') }}</button>
+                        <input type="number" name="quantity" min="0" step="{{ quantity_step(item.product.unit) }}" max="{{ item.product.stock_quantity }}" value="{{ item.quantity }}" aria-label="{{ t('quantity') }}: {{ item.product.name }}">
+                        <button type="button" class="button button-secondary quantity-button" aria-label="{{ t('quantity') }} +: {{ item.product.name }}" onclick="this.form.elements.quantity.stepUp(); this.form.requestSubmit();">{{ icon('plus') }}</button>
+                    </form>
+                    <div class="cart-subtotal">{{ format_money(item.subtotal) }}</div>
+                    <form method="post" class="inline-form">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <input type="hidden" name="action" value="remove_item">
+                        <input type="hidden" name="product_id" value="{{ item.product.id }}">
+                        <button type="submit" class="button button-ghost quantity-button" aria-label="{{ t('delete') }}: {{ item.product.name }}">{{ icon('close') }}</button>
+                    </form>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <p class="empty-state">{{ t('cart') }} {{ t('empty_state') }}</p>
+        {% endif %}
+
+        <div class="order-summary">
+            <div class="summary-row">
+                <span>{{ t('total') }}</span>
+                <strong>{{ format_money(grand_total) }}</strong>
+            </div>
+        </div>
+
+        {% if prices_changed %}
+        <div class="flash flash-error">{{ icon('warning') }}<span>{{ t('cart_price_changed') }}</span></div>
+        <form method="post" class="stack-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="action" value="review_prices">
+            <button type="submit" class="button button-secondary">{{ t('review_prices') }}</button>
+        </form>
+        {% endif %}
+        <form method="post" class="stack-form payment-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="action" value="submit_sale">
+            <input type="hidden" name="form_token" value="{{ form_token }}">
+            <label>
+                <span>{{ t('amount_received') }}</span>
+                <input type="text" inputmode="decimal" name="amount_received" required>
+                <small>{{ t('money_input_help') }}</small>
+            </label>
+            <div class="summary-row">
+                <span>{{ t('change') }}</span>
+                <strong id="change-display">{{ format_money(0) }}</strong>
+            </div>
+            <div class="pay-actions">
+                <button type="submit" class="button button-primary wide" {% if not cart_items or prices_changed %}disabled{% endif %}>{{ t('confirm_sale') }}</button>
+            </div>
+        </form>
+        <form method="post" class="stack-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="action" value="clear_cart">
+            <button type="submit" class="button button-secondary wide">{{ t('clear_cart') }}</button>
+        </form>
+    </section>
+</div>
+{% endblock %}

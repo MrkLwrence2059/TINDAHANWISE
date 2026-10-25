@@ -1,0 +1,13 @@
+__pycache__/
+.venv/
+.pytest_cache/
+*.pyc
+instance/
+backups/
+.env
+.env.*
+.vercel/
+public/static/
+*.db
+*.db-wal
+*.db-shm

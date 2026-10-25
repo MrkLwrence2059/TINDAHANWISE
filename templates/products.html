@@ -1,0 +1,192 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="page-header">
+    <div>
+        <p class="eyebrow">{{ t('products') }}</p>
+        <h1>{{ t('products') }}</h1>
+    </div>
+</section>
+
+<details class="panel product-guide" id="product-guide">
+    <summary>{{ t('product_guide_title') }}</summary>
+    <p>{{ t('product_guide_intro') }}</p>
+    <dl class="product-guide-fields">
+        {% for field, help_key in [
+            ('product_name', 'product_guide_name'),
+            ('category', 'product_guide_category'),
+            ('unit', 'product_guide_unit'),
+            ('cost_price', 'product_guide_cost'),
+            ('selling_price', 'product_guide_price'),
+            ('current_stock', 'product_guide_stock'),
+            ('minimum_stock', 'product_guide_minimum')
+        ] %}
+        <div>
+            <dt>{{ t(field) }}</dt>
+            <dd>{{ t(help_key) }}</dd>
+        </div>
+        {% endfor %}
+    </dl>
+    <p class="product-guide-tip">{{ t('product_guide_price_tip') }}</p>
+    <p>{{ t('product_guide_profit_tip') }}</p>
+    <h2>{{ t('product_guide_steps_title') }}</h2>
+    <ol>
+        <li>{{ t('product_guide_step_fill') }}</li>
+        <li>{{ t('product_guide_step_check') }}</li>
+        <li>{{ t('product_guide_step_save') }}</li>
+    </ol>
+    <p>{{ t('product_guide_manage') }}</p>
+</details>
+
+<div class="content-grid two-col product-management">
+    <section class="panel">
+        <div class="panel-header">
+            <h2>{{ t('add_product') }}</h2>
+        </div>
+        <form method="post" class="stack-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="action" value="add_product">
+            <div class="field-grid">
+                <label>
+                    <span>{{ t('product_name') }}</span>
+                    <input type="text" name="name" required>
+                </label>
+                <label>
+                    <span>{{ t('category') }}</span>
+                    <input type="text" name="category">
+                </label>
+                <label>
+                    <span>{{ t('unit') }}</span>
+                    <input type="text" name="unit" required>
+                </label>
+                <label>
+                    <span>{{ t('cost_price') }}</span>
+                    <input type="text" inputmode="decimal" name="cost_price" required>
+                </label>
+                <label>
+                    <span>{{ t('selling_price') }}</span>
+                    <input type="text" inputmode="decimal" name="selling_price" required>
+                </label>
+                <label>
+                    <span>{{ t('current_stock') }}</span>
+                    <input type="number" min="0" step="0.001" name="stock_quantity" value="0" required>
+                    <small>{{ t('fractional_quantity_help') }}</small>
+                </label>
+                <label>
+                    <span>{{ t('minimum_stock') }}</span>
+                    <input type="number" min="0" step="0.001" name="minimum_stock" value="0" required>
+                </label>
+            </div>
+            <label class="checkbox-field"><input type="checkbox" name="confirm_low_price"><span>{{ t('confirm_low_price') }}</span></label>
+            <button class="button button-primary" type="submit">{{ t('add_product') }}</button>
+        </form>
+    </section>
+
+    <section class="panel">
+        <div class="panel-header">
+            <h2>{{ t('search') }}</h2>
+        </div>
+        <form method="get" class="stack-form compact-form">
+            <div class="field-grid filter-grid">
+                <label>
+                    <span>{{ t('search') }}</span>
+                    <input type="text" name="search" value="{{ search }}">
+                </label>
+                <label>
+                    <span>{{ t('category') }}</span>
+                    <select name="category">
+                        <option value="">{{ t('all_categories') }}</option>
+                        {% for category in categories %}
+                        <option value="{{ category }}" {% if category == selected_category %}selected{% endif %}>{{ category }}</option>
+                        {% endfor %}
+                    </select>
+                </label>
+                <label>
+                    <span>{{ t('status') }}</span>
+                    <select name="status">
+                        <option value="">{{ t('all_statuses') }}</option>
+                        <option value="in_stock" {% if status_filter == 'in_stock' %}selected{% endif %}>{{ t('in_stock') }}</option>
+                        <option value="low_stock" {% if status_filter == 'low_stock' %}selected{% endif %}>{{ t('low_stock') }}</option>
+                        <option value="out_of_stock" {% if status_filter == 'out_of_stock' %}selected{% endif %}>{{ t('out_of_stock') }}</option>
+                    </select>
+                </label>
+                <label class="checkbox-field">
+                    <input type="checkbox" name="archived" value="1" {% if archived_filter %}checked{% endif %}>
+                    <span>{{ t('archive') }}</span>
+                </label>
+            </div>
+            <button class="button button-secondary" type="submit">{{ t('apply') }}</button>
+        </form>
+    </section>
+</div>
+
+<section class="panel mt-24">
+    <div class="panel-header">
+        <h2>{{ t('active_products') }}</h2>
+    </div>
+    {% if products %}
+    <div class="table-scroll">
+        <table class="products-table">
+            <thead>
+                <tr>
+                    <th>{{ t('product_name') }}</th>
+                    <th>{{ t('category') }}</th>
+                    <th>{{ t('unit') }}</th>
+                    <th>{{ t('cost_price') }}</th>
+                    <th>{{ t('selling_price') }}</th>
+                    <th>{{ t('current_stock') }}</th>
+                    <th>{{ t('status') }}</th>
+                    <th>{{ t('actions') }}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for product in products %}
+                <tr>
+                    <td>{{ product.name }}</td>
+                    <td>{{ product.category or '-' }}</td>
+                    <td>{{ product.unit }}</td>
+                    <td>{{ format_money(product.cost_price) }}</td>
+                    <td>{{ format_money(product.selling_price) }}</td>
+                    <td>{{ product.stock_quantity }}</td>
+                    <td>
+                        {% set status = get_stock_status(product.stock_quantity, product.minimum_stock) %}
+                        <span class="status-pill {% if status == 'in_stock' %}status-good{% elif status == 'low_stock' %}status-low{% else %}status-bad{% endif %}">
+                            {{ t(status) }}
+                        </span>
+                    </td>
+                    <td>
+                        <div class="inline-actions">
+                            <a class="button button-danger" href="{{ url_for('delete_product', product_id=product.id) }}">{{ t('delete') }}</a>
+                            <form method="post" class="inline-form">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <input type="hidden" name="action" value="{{ 'archive_product' if product.is_active else 'restore_product' }}">
+                                <input type="hidden" name="product_id" value="{{ product.id }}">
+                                <button type="submit" class="button button-ghost">{{ t('archive' if product.is_active else 'restore_product') }}</button>
+                            </form>
+                            <details class="inline-details">
+                                <summary>{{ t('edit_product') }}</summary>
+                                <form method="post" class="stack-form compact-form edit-form">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <input type="hidden" name="action" value="edit_product">
+                                    <input type="hidden" name="product_id" value="{{ product.id }}">
+                                    <label><span>{{ t('product_name') }}</span><input type="text" name="name" value="{{ product.name }}" required></label>
+                                    <label><span>{{ t('category') }}</span><input type="text" name="category" value="{{ product.category or '' }}"></label>
+                                    <label><span>{{ t('unit') }}</span><input type="text" name="unit" value="{{ product.unit }}" required></label>
+                                    <label><span>{{ t('cost_price') }}</span><input type="text" inputmode="decimal" name="cost_price" value="{{ product.cost_price / 100 }}" required></label>
+                                    <label><span>{{ t('selling_price') }}</span><input type="text" inputmode="decimal" name="selling_price" value="{{ product.selling_price / 100 }}" required></label>
+                                    <label><span>{{ t('minimum_stock') }}</span><input type="number" min="0" step="{{ quantity_step(product.unit) }}" name="minimum_stock" value="{{ product.minimum_stock }}" required></label>
+                                    <label class="checkbox-field"><input type="checkbox" name="confirm_low_price"><span>{{ t('confirm_low_price') }}</span></label>
+                                    <button type="submit" class="button button-primary">{{ t('save') }}</button>
+                                </form>
+                            </details>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p class="empty-state">{{ t('no_products') }}</p>
+    {% endif %}
+</section>
+{% endblock %}

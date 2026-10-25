@@ -1,0 +1,132 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="page-header">
+    <div>
+        <p class="eyebrow">{{ t('analytics') }}</p>
+        <h1>{{ t('analytics') }}</h1>
+    </div>
+</section>
+
+<section class="panel mb-24">
+    <div class="panel-header">
+        <h2>{{ t('date_range') }}</h2>
+    </div>
+    <div class="range-selector">
+        <a href="{{ url_for('analytics', range='today') }}" class="button {% if range_choice == 'today' %}button-primary{% else %}button-secondary{% endif %}">{{ t('today') }}</a>
+        <a href="{{ url_for('analytics', range='7d') }}" class="button {% if range_choice == '7d' %}button-primary{% else %}button-secondary{% endif %}">{{ t('last_7_days') }}</a>
+        <a href="{{ url_for('analytics', range='month') }}" class="button {% if range_choice == 'month' %}button-primary{% else %}button-secondary{% endif %}">{{ t('this_month') }}</a>
+    </div>
+</section>
+
+<div class="stats-grid stats-grid-three">
+    <article class="stat-card">
+        <div class="stat-label">{{ t('total') }}</div>
+        <div class="stat-value">{{ format_money(total_sales) }}</div>
+    </article>
+    <article class="stat-card">
+        <div class="stat-label">{{ t('estimated_gross_profit') }}</div>
+        <div class="stat-value">{{ format_money(estimated_profit) }}</div>
+    </article>
+    <article class="stat-card">
+        <div class="stat-label">{{ t('transaction_count') }}</div>
+        <div class="stat-value">{{ transaction_count }}</div>
+    </article>
+</div>
+
+<div class="content-grid two-col">
+    <section class="panel">
+        <div class="panel-header">
+            <h2>{{ t('sales_trend') }}</h2>
+        </div>
+        <div class="chart-wrap">
+            <canvas id="analyticsChart" height="180" role="img" aria-label="{{ t('sales_trend') }}: {% for row in trend_rows %}{{ row.day }}: {{ format_money(row.total) }}{% if not loop.last %}, {% endif %}{% endfor %}">{{ t('sales_trend') }}</canvas>
+        </div>
+    </section>
+
+    <section class="panel">
+        <div class="panel-header">
+            <h2>{{ t('best_sellers') }}</h2>
+        </div>
+        {% if best_sellers %}
+        <div class="list-stack">
+            {% for product in best_sellers %}
+            <div class="list-row">
+                <div>{{ product.name }}</div>
+                <strong>{{ product.qty }}</strong>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <p class="empty-state">{{ t('no_transactions') }}</p>
+        {% endif %}
+    </section>
+</div>
+
+<section class="panel mt-24">
+    <div class="panel-header">
+        <h2>{{ t('low_stock_summary') }}</h2>
+    </div>
+    {% if low_stock %}
+    <div class="table-scroll">
+        <table class="stock-table">
+            <thead>
+                <tr>
+                    <th>{{ t('product_name') }}</th>
+                    <th>{{ t('current_stock') }}</th>
+                    <th>{{ t('minimum_stock') }}</th>
+                    <th>{{ t('status') }}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for product in low_stock %}
+                <tr>
+                    <td>{{ product.name }}</td>
+                    <td>{{ product.stock_quantity }}</td>
+                    <td>{{ product.minimum_stock }}</td>
+                    <td><span class="status-pill {% if product.stock_quantity == 0 %}status-bad{% else %}status-low{% endif %}">{{ t(get_stock_status(product.stock_quantity, product.minimum_stock)) }}</span></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p class="empty-state">{{ t('no_products') }}</p>
+    {% endif %}
+</section>
+
+<script>
+    const trendLabels = {{ trend_rows | map(attribute='day') | list | tojson }};
+    const trendValues = {{ trend_rows | map(attribute='total') | list | tojson }}.map(cents => cents / 100);
+    const analyticsCtx = document.getElementById('analyticsChart');
+    if (analyticsCtx && typeof Chart !== 'undefined') {
+        const theme = getComputedStyle(document.documentElement);
+        const color = name => theme.getPropertyValue(name).trim();
+        Chart.defaults.font.family = color('--font');
+        Chart.defaults.color = color('--muted');
+        new Chart(analyticsCtx, {
+            type: 'line',
+            data: {
+                labels: trendLabels,
+                datasets: [{
+                    label: {{ t('sales') | tojson }},
+                    data: trendValues,
+                    borderColor: color('--green'),
+                    fill: false,
+                    tension: 0.2,
+                    pointBackgroundColor: color('--mango')
+                }]
+            },
+            options: {
+                animation: false,
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: {
+                    x: { grid: { display: false } },
+                    y: { beginAtZero: true, grid: { color: color('--divider') } }
+                }
+            }
+        });
+    }
+</script>
+{% endblock %}

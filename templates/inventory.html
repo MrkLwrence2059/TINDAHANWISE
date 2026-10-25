@@ -1,0 +1,174 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="page-header">
+    <div>
+        <p class="eyebrow">{{ t('inventory') }}</p>
+        <h1>{{ t('inventory') }}</h1>
+    </div>
+</section>
+
+<section class="panel mb-24">
+    <div class="panel-header">
+        <h2>{{ t('search') }}</h2>
+    </div>
+    <form method="get" class="stack-form compact-form">
+        <div class="field-grid filter-grid">
+            <label>
+                <span>{{ t('search') }}</span>
+                <input type="text" name="search" value="{{ search }}">
+            </label>
+            <label>
+                <span>{{ t('category') }}</span>
+                <select name="category">
+                    <option value="">{{ t('all_categories') }}</option>
+                    {% for category in categories %}
+                    <option value="{{ category }}" {% if category == category_filter %}selected{% endif %}>{{ category }}</option>
+                    {% endfor %}
+                </select>
+            </label>
+            <label>
+                <span>{{ t('status') }}</span>
+                <select name="status">
+                    <option value="">{{ t('all_statuses') }}</option>
+                    <option value="in_stock" {% if status_filter == 'in_stock' %}selected{% endif %}>{{ t('in_stock') }}</option>
+                    <option value="low_stock" {% if status_filter == 'low_stock' %}selected{% endif %}>{{ t('low_stock') }}</option>
+                    <option value="out_of_stock" {% if status_filter == 'out_of_stock' %}selected{% endif %}>{{ t('out_of_stock') }}</option>
+                </select>
+            </label>
+        </div>
+        <button class="button button-secondary" type="submit">{{ t('apply') }}</button>
+    </form>
+</section>
+
+<section class="panel">
+    <div class="panel-header">
+        <h2>{{ t('stock_history') }}</h2>
+    </div>
+    {% if products %}
+    <div class="table-scroll">
+        <table class="stock-table">
+            <thead>
+                <tr>
+                    <th>{{ t('product_name') }}</th>
+                    <th>{{ t('current_stock') }}</th>
+                    <th>{{ t('minimum_stock') }}</th>
+                    <th>{{ t('status') }}</th>
+                    <th>{{ t('last_updated') }}</th>
+                    <th>{{ t('actions') }}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for product in products %}
+                {% set status = get_stock_status(product.stock_quantity, product.minimum_stock) %}
+                <tr>
+                    <td>{{ product.name }}</td>
+                    <td>{{ product.stock_quantity }}</td>
+                    <td>{{ product.minimum_stock }}</td>
+                    <td><span class="status-pill {% if status == 'in_stock' %}status-good{% elif status == 'low_stock' %}status-low{% else %}status-bad{% endif %}">{{ t(status) }}</span></td>
+                    <td>{{ product.updated_at }}</td>
+                    <td>
+                        <details class="inline-details">
+                            <summary>{{ t('details') }}</summary>
+                            <div class="stack-form compact-form">
+                                <form method="post" class="stack-form compact-form edit-form">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <input type="hidden" name="action" value="restock">
+                                    <input type="hidden" name="product_id" value="{{ product.id }}">
+                                    <h3>{{ t('receive_batch') }}</h3>
+                                    <label><span>{{ t('batch_weight_mode') }}</span><select name="weight_mode"><option value="actual">{{ t('batch_verified') }}</option><option value="estimated">{{ t('batch_estimated') }}</option></select></label>
+                                    <p class="field-help">{{ t('estimated_receipt_help') }}</p>
+                                    <label><span>{{ t('original_quantity') }} ({{ product.unit }})</span><input type="number" name="quantity" min="{{ quantity_step(product.unit) }}" step="{{ quantity_step(product.unit) }}" required></label>
+                                    <label><span>{{ t('measured_quantity') }} ({{ product.unit }})</span><input type="number" name="actual_weight" min="{{ quantity_step(product.unit) }}" step="{{ quantity_step(product.unit) }}"><small>{{ t('measured_quantity_help') }}</small></label>
+                                    <label><span>{{ t('batch_loss') }} ({{ product.unit }})</span><input type="number" name="loss_quantity" min="0" step="{{ quantity_step(product.unit) }}" value="0"></label>
+                                    <label><span>{{ t('batch_purchase_total') }}</span><input type="text" inputmode="decimal" name="purchase_cost" required><small>{{ t('money_input_help') }}</small></label>
+                                    {% for field in ['delivery_cost', 'transport_cost', 'loading_cost', 'other_cost'] %}
+                                    <label><span>{{ t('batch_' ~ field) }}</span><input type="text" inputmode="decimal" name="{{ field }}" value="0"></label>
+                                    {% endfor %}
+                                    <label><span>{{ t('supplier') }}</span><input type="text" name="supplier" maxlength="200"></label>
+                                    <label><span>{{ t('purchase_date') }}</span><input type="date" name="purchased_on"></label>
+                                    <label><span>{{ t('notes') }}</span><input type="text" name="note" maxlength="500"></label>
+                                    <button class="button button-primary" type="submit">{{ t('restock') }}</button>
+                                </form>
+                                <form method="post" class="stack-form compact-form edit-form">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <input type="hidden" name="action" value="adjust">
+                                    <input type="hidden" name="product_id" value="{{ product.id }}">
+                                    <h3>{{ t('adjust_stock') }}</h3>
+                                    <label><span>{{ t('current_stock') }} ({{ product.unit }})</span><input type="number" name="new_stock" min="0" step="{{ quantity_step(product.unit) }}" value="{{ product.stock_quantity }}" required></label>
+                                    <label><span>{{ t('reason') }}</span><input type="text" name="reason" required></label>
+                                    <label><span>{{ t('notes') }}</span><input type="text" name="note"></label>
+                                    <button class="button button-secondary" type="submit">{{ t('adjust_stock') }}</button>
+                                </form>
+                            </div>
+                        </details>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p class="empty-state">{{ t('no_products') }}</p>
+    {% endif %}
+</section>
+<section class="panel">
+    <div class="panel-header"><h2>{{ t('purchase_batches') }}</h2></div>
+    <p class="field-help">{{ t('fifo_history_help') }}</p>
+    {% if batches %}
+    <div class="table-scroll"><table class="stock-table">
+        <thead><tr><th>{{ t('product_name') }}</th><th>{{ t('batch_details') }}</th><th>{{ t('original_quantity') }}</th><th>{{ t('measured_quantity') }}</th><th>{{ t('batch_loss') }}</th><th>{{ t('sellable_quantity') }}</th><th>{{ t('sold_quantity') }}</th><th>{{ t('remaining_quantity') }}</th><th>{{ t('batch_total_cost') }}</th><th>{{ t('remaining_value') }}</th><th>{{ t('actions') }}</th></tr></thead>
+        <tbody>{% for batch in batches %}
+            <tr>
+                <td>{{ batch.product_name }}<small class="field-help">{{ batch.unit_snapshot }}</small></td>
+                <td><strong>{{ t('batch_id') }} {{ batch.id }}</strong><br>{{ batch.purchased_on }}<br>{{ batch.supplier }}<br><span class="status-pill status-good">{{ t('batch_' ~ batch.status) }}</span></td>
+                <td>{{ from_milli(batch.original_weight_milli) }}</td>
+                <td>{{ from_milli(batch.actual_weight_milli) if batch.actual_weight_milli is not none else t('not_measured') }}</td>
+                <td>{{ from_milli(batch.loss_milli) }}</td><td>{{ from_milli(batch.received_milli) }}</td>
+                <td>{{ from_milli(batch.sold_milli) }}</td><td>{{ from_milli(batch.remaining_milli) }}</td>
+                <td>{{ format_money(batch.purchase_cost + batch.delivery_cost + batch.transport_cost + batch.loading_cost + batch.other_cost) }}</td><td>{{ format_money(batch.remaining_cost) }}</td>
+                <td><details class="inline-details"><summary>{{ t('details') }}</summary>
+                    <div class="stack-form compact-form edit-form">
+                        <p>{{ t('batch_purchase_total') }}: {{ format_money(batch.purchase_cost) }}</p>
+                        {% for field in ['delivery_cost', 'transport_cost', 'loading_cost', 'other_cost'] %}<p>{{ t('batch_' ~ field) }}: {{ format_money(batch[field]) }}</p>{% endfor %}
+                        {% set batch_cost = batch.purchase_cost + batch.delivery_cost + batch.transport_cost + batch.loading_cost + batch.other_cost %}
+                        <p>{{ t('batch_unit_cost') }}: {{ format_money(unit_cost_from_milli(batch_cost, batch.received_milli)) if batch.received_milli else t('not_measured') }}</p>
+                        <p>{{ t('remaining_unit_cost') }}: {{ format_money(unit_cost_from_milli(batch.remaining_cost, batch.remaining_milli)) if batch.remaining_milli else t('not_available') }}</p>
+                        <p class="field-help">{{ t('unit_cost_help') }}</p>
+                        {% if batch.note %}<p>{{ t(batch.note) if batch.note in ['legacy_opening_balance', 'legacy_stock_movement', 'legacy_sale_return'] else batch.note }}</p>{% endif %}
+                        {% if batch.status in ['estimated', 'verified'] %}
+                        <form method="post" class="stack-form compact-form">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <input type="hidden" name="action" value="correct_batch">
+                            <input type="hidden" name="product_id" value="{{ batch.product_id }}">
+                            <input type="hidden" name="batch_id" value="{{ batch.id }}">
+                            <h3>{{ t('correct_batch') }}</h3><p class="field-help">{{ t('correction_help') }}</p>
+                            <label><span>{{ t('measured_quantity') }} ({{ batch.unit_snapshot }})</span><input type="number" name="actual_weight" min="{{ quantity_step(batch.unit_snapshot) }}" step="{{ quantity_step(batch.unit_snapshot) }}" value="{{ from_milli(batch.actual_weight_milli) if batch.actual_weight_milli is not none else '' }}" required></label>
+                            <label><span>{{ t('batch_loss') }} ({{ batch.unit_snapshot }})</span><input type="number" name="loss_quantity" min="0" step="{{ quantity_step(batch.unit_snapshot) }}" value="{{ from_milli(batch.loss_milli) }}" required></label>
+                            <label><span>{{ t('reason') }}</span><input type="text" name="reason" maxlength="500" required></label>
+                            <button type="submit" class="button button-primary">{{ t('save') }}</button>
+                        </form>
+                        {% endif %}
+                    </div>
+                </details></td>
+            </tr>
+        {% endfor %}</tbody>
+    </table></div>
+    {% else %}<p class="empty-state">{{ t('no_batches') }}</p>{% endif %}
+</section>
+<section class="panel">
+    <div class="panel-header"><h2>{{ t('recent_stock_movements') }}</h2></div>
+    <p class="field-help">{{ t('history_limit_help') }}</p>
+    <div class="table-scroll"><table class="stock-table">
+        <thead><tr><th>{{ t('created_at') }}</th><th>{{ t('product_name') }}</th><th>{{ t('quantity') }}</th><th>{{ t('reason') }}</th><th>{{ t('notes') }}</th></tr></thead>
+        <tbody>{% for movement in movements %}<tr><td>{{ movement.created_at }}</td><td>{{ movement.product_name }}</td><td>{{ movement.change_quantity }} {{ movement.unit }}</td><td>{{ t('movement_' ~ movement.reason) if movement.reason in ['initial', 'restock', 'sale', 'adjustment', 'weight_correction'] else movement.reason }}</td><td>{{ t(movement.note) if movement.note in ['initial_stock', 'batch_restock', 'sale_recorded'] else movement.note or '' }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+</section>
+<section class="panel">
+    <div class="panel-header"><h2>{{ t('weight_corrections') }}</h2></div>
+    <p class="field-help">{{ t('history_limit_help') }}</p>
+    <div class="table-scroll"><table class="stock-table">
+        <thead><tr><th>{{ t('created_at') }}</th><th>{{ t('product_name') }}</th><th>{{ t('batch_id') }}</th><th>{{ t('previous_measurement') }}</th><th>{{ t('measured_quantity') }}</th><th>{{ t('previous_loss') }}</th><th>{{ t('batch_loss') }}</th><th>{{ t('reason') }}</th></tr></thead>
+        <tbody>{% for correction in corrections %}<tr><td>{{ correction.created_at }}</td><td>{{ correction.product_name }}</td><td>{{ correction.batch_id }}</td><td>{{ from_milli(correction.previous_actual_milli) if correction.previous_actual_milli is not none else t('not_measured') }}</td><td>{{ from_milli(correction.actual_milli) }} {{ correction.unit }}</td><td>{{ from_milli(correction.previous_loss_milli) }}</td><td>{{ from_milli(correction.loss_milli) }}</td><td>{{ correction.note }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+</section>
+{% endblock %}

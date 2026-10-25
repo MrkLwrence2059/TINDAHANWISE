@@ -1,0 +1,44 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="page-header">
+    <div>
+        <p class="eyebrow">{{ t('recent_sales') }}</p>
+        <h1>{{ t('delete_sale') }}</h1>
+    </div>
+</section>
+
+<section class="panel">
+    <div class="panel-header">
+        <h2>{{ sale.transaction_number }}</h2>
+    </div>
+    <p>{{ t('created_at') }}: {{ sale.created_at }}</p>
+    <p>{{ t('delete_sale_warning') }}</p>
+    <div class="table-scroll">
+        <table class="sale-detail-table">
+            <thead>
+                <tr>
+                    <th>{{ t('product_name') }}</th>
+                    <th>{{ t('quantity') }}</th>
+                    <th>{{ t('subtotal') }}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in items %}
+                <tr>
+                    <td>{{ item.product_name_snapshot }}</td>
+                    <td>{{ item.quantity }}</td>
+                    <td>{{ format_money(item.subtotal) }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <p><strong>{{ t('total') }}: {{ format_money(sale.total_amount) }}</strong></p>
+    <form method="post" class="inline-actions">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="confirm_delete" value="yes">
+        <a class="button button-secondary" href="{{ url_for('dashboard') }}">{{ t('cancel') }}</a>
+        <button class="button button-danger button-danger-solid" type="submit">{{ t('confirm_delete_sale') }}</button>
+    </form>
+</section>
+{% endblock %}
